@@ -3,35 +3,54 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Todo List</title>
+    <meta name="theme-color" content="#101820">
+    <title>Calculator</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <main class="page">
-      <header class="intro">
-        <h1>Todo List</h1>
-        <p>Write down what you need to do, then check it off.</p>
-        <p class="demo" id="demo" hidden>Shared demo. Use sample tasks only. Anyone with access can edit this list, and it resets when the server restarts.</p>
+    <main class="calculator" aria-labelledby="title">
+      <header class="topbar">
+        <span class="brand-mark" aria-hidden="true">＋</span>
+        <div>
+          <h1 id="title">Calculator</h1>
+          <p>Simple calculations, clearly.</p>
+        </div>
+        <span class="mode">STANDARD</span>
       </header>
 
-      <form id="add-form" class="panel">
-        <label for="title">New task</label>
-        <div class="form-row">
-          <input id="title" name="title" type="text" placeholder="e.g. Pick up groceries" maxlength="500" required aria-describedby="message" disabled>
-          <button class="primary" type="submit" disabled>Add task</button>
-        </div>
-      </form>
-
-      <section class="panel" aria-labelledby="tasks-heading">
-        <div class="list-header">
-          <h2 id="tasks-heading">Your tasks</h2>
-          <button id="refresh" type="button" class="secondary" disabled>Refresh</button>
-        </div>
-        <p id="message" class="message" role="status">Loading tasks…</p>
-        <p id="empty" class="empty" hidden>No tasks yet. Add one above to get started.</p>
-        <ul id="tasks" class="tasks"></ul>
+      <section class="display" aria-label="Calculator display">
+        <p id="expression" class="expression" aria-live="polite" aria-atomic="true">&nbsp;</p>
+        <output id="result" class="result" aria-label="Displayed value">0</output>
       </section>
+
+      <div class="keypad" role="group" aria-label="Calculator keys">
+        <button class="key utility" type="button" data-key="clear" aria-label="Clear">AC</button>
+        <button class="key utility" type="button" data-key="sign" aria-label="Change sign">+/−</button>
+        <button class="key utility" type="button" data-key="percent" aria-label="Percent">%</button>
+        <button class="key operator" type="button" data-key="divide" aria-label="Divide">÷</button>
+
+        <button class="key" type="button" data-key="7">7</button>
+        <button class="key" type="button" data-key="8">8</button>
+        <button class="key" type="button" data-key="9">9</button>
+        <button class="key operator" type="button" data-key="multiply" aria-label="Multiply">×</button>
+
+        <button class="key" type="button" data-key="4">4</button>
+        <button class="key" type="button" data-key="5">5</button>
+        <button class="key" type="button" data-key="6">6</button>
+        <button class="key operator" type="button" data-key="subtract" aria-label="Subtract">−</button>
+
+        <button class="key" type="button" data-key="1">1</button>
+        <button class="key" type="button" data-key="2">2</button>
+        <button class="key" type="button" data-key="3">3</button>
+        <button class="key operator" type="button" data-key="add" aria-label="Add">+</button>
+
+        <button class="key utility" type="button" data-key="backspace" aria-label="Backspace">⌫</button>
+        <button class="key" type="button" data-key="0">0</button>
+        <button class="key" type="button" data-key="decimal" aria-label="Decimal point">.</button>
+        <button class="key equals" type="button" data-key="equals" aria-label="Equals">=</button>
+      </div>
+      <p class="hint">Use your keyboard, too</p>
     </main>
   </body>
 </html>

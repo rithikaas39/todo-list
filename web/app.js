@@ -1,160 +1,168 @@
-const form = document.querySelector('#add-form');
-const titleInput = document.querySelector('#title');
-const addButton = form.querySelector('button');
-const refreshButton = document.querySelector('#refresh');
-const message = document.querySelector('#message');
-const empty = document.querySelector('#empty');
-const list = document.querySelector('#tasks');
-const demoNotice = document.querySelector('#demo');
+const result = document.querySelector('#result');
+const expression = document.querySelector('#expression');
+const keypad = document.querySelector('.keypad');
 
-let tasks = [];
-let loaded = false;
-let busy = false;
+let displayValue = '0';
+let storedValue = null;
+let pendingOperator = null;
+let waitingForOperand = false;
+let lastOperand = null;
+let lastOperator = null;
+let justEvaluated = false;
 
-function announce(text, error = false) {
-  message.textContent = text;
-  message.classList.toggle('error', error);
-}
+const operators = {
+  add: (left, right) => left + right,
+  subtract: (left, right) => left - right,
+  multiply: (left, right) => left * right,
+  divide: (left, right) => left / right,
+};
+const symbols = { add: '+', subtract: '−', multiply: '×', divide: '÷' };
 
-function setBusy(value) {
-  busy = value;
-  titleInput.disabled = !loaded;
-  titleInput.readOnly = busy;
-  addButton.disabled = !loaded || busy;
-  refreshButton.disabled = busy;
-  for (const button of list.querySelectorAll('button')) {
-    button.disabled = busy;
-  }
-}
-
-async function request(path, options) {
-  let response;
-  try {
-    response = await fetch(path, options);
-  } catch {
-    throw new Error('Could not reach the todo app. Try again.');
-  }
-  const data = await response.json().catch(() => null);
-  if (!response.ok || data === null) {
-    throw new Error(data?.error || 'Something went wrong. Try again.');
-  }
-  return data;
-}
-
-function actionButton(label, task, action) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = `secondary ${action}`;
-  button.textContent = label;
-  button.setAttribute('aria-label', `${label}: ${task.title}`);
-  button.addEventListener('click', () => updateTask(task, action, button));
-  return button;
+function format(value) {
+  if (!Number.isFinite(value)) return 'Error';
+  if (Object.is(value, -0)) value = 0;
+  const rounded = Number.parseFloat(value.toPrecision(12));
+  const text = String(rounded);
+  return text.length > 14 ? rounded.toExponential(7) : text;
 }
 
 function render() {
-  empty.hidden = !loaded || tasks.length > 0;
-  list.replaceChildren();
-  for (const task of tasks) {
-    const row = document.createElement('li');
-    row.className = 'task';
-    const text = document.createElement('div');
-    text.className = 'task-text';
-    const title = document.createElement('p');
-    title.className = 'task-title';
-    title.textContent = task.title;
-    const status = document.createElement('p');
-    status.className = 'task-status';
-    status.textContent = task.completed ? 'Completed' : 'Pending';
-    text.append(title, status);
-
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    if (!task.completed) actions.append(actionButton('Complete', task, 'complete'));
-    actions.append(actionButton('Delete', task, 'delete'));
-    row.append(text, actions);
-    list.append(row);
-  }
+  result.textContent = displayValue;
 }
 
-async function refresh() {
-  if (busy) return;
-  setBusy(true);
-  announce('Loading tasks…');
-  try {
-    const data = await request('/api/tasks');
-    tasks = data.tasks;
-    loaded = true;
-    demoNotice.hidden = !data.demo;
-    render();
-    announce('Tasks up to date.');
-  } catch (error) {
-    announce(error.message, true);
-  } finally {
-    setBusy(false);
-  }
+function showError() {
+  displayValue = 'Error';
+  storedValue = null;
+  pendingOperator = null;
+  waitingForOperand = true;
+  lastOperand = null;
+  lastOperator = null;
+  justEvaluated = false;
+  expression.textContent = 'Cannot divide by zero';
+  render();
 }
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (busy || !loaded) return;
-  const title = titleInput.value.trim();
-  if (!title) {
-    titleInput.setAttribute('aria-invalid', 'true');
-    announce('Enter a task title.', true);
-    titleInput.focus();
-    return;
-  }
-  setBusy(true);
-  announce('Adding task…');
-  try {
-    const task = await request('/api/tasks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title }),
-    });
-    tasks.push(task);
-    titleInput.value = '';
-    render();
-    announce('Task added.');
-  } catch (error) {
-    announce(error.message, true);
-  } finally {
-    setBusy(false);
-    titleInput.focus();
-  }
-});
-
-async function updateTask(task, action, button) {
-  if (busy) return;
-  const removing = action === 'delete';
-  const position = tasks.indexOf(task);
-  let focus = button;
-  setBusy(true);
-  announce(removing ? 'Deleting task…' : 'Completing task…');
-  try {
-    const updated = await request(`/api/tasks/${task.id}`, {
-      method: removing ? 'DELETE' : 'PATCH',
-    });
-    if (removing) {
-      tasks.splice(position, 1);
-    } else {
-      tasks[position] = updated;
+function inputDigit(digit) {
+  if (displayValue === 'Error' || waitingForOperand || justEvaluated) {
+    displayValue = digit;
+    waitingForOperand = false;
+    if (justEvaluated) {
+      storedValue = null;
+      pendingOperator = null;
+      expression.textContent = '\u00a0';
     }
-    render();
-    const nextRow = list.children[Math.min(position, list.children.length - 1)];
-    focus = nextRow?.querySelector('button') || titleInput;
-    announce(removing ? 'Task deleted.' : 'Task completed.');
-  } catch (error) {
-    announce(error.message, true);
-  } finally {
-    setBusy(false);
-    focus.focus();
+    justEvaluated = false;
+  } else if (displayValue.replace('-', '').replace('.', '').length < 12) {
+    displayValue = displayValue === '0' ? digit : displayValue + digit;
   }
+  render();
 }
 
-titleInput.addEventListener('input', () => titleInput.removeAttribute('aria-invalid'));
-refreshButton.addEventListener('click', async () => {
-  await refresh();
-  refreshButton.focus();
+function inputDecimal() {
+  if (displayValue === 'Error' || waitingForOperand || justEvaluated) {
+    displayValue = '0.';
+    waitingForOperand = false;
+    if (justEvaluated) {
+      storedValue = null;
+      pendingOperator = null;
+      expression.textContent = '\u00a0';
+    }
+    justEvaluated = false;
+  } else if (!displayValue.includes('.')) {
+    displayValue += '.';
+  }
+  render();
+}
+
+function calculate(left, right, operator) {
+  return operators[operator](left, right);
+}
+
+function chooseOperator(operator) {
+  if (displayValue === 'Error') return;
+  const current = Number(displayValue);
+  if (pendingOperator && !waitingForOperand) {
+    const value = calculate(storedValue, current, pendingOperator);
+    if (!Number.isFinite(value)) return showError();
+    displayValue = format(value);
+    storedValue = value;
+    render();
+  } else {
+    storedValue = current;
+  }
+  pendingOperator = operator;
+  waitingForOperand = true;
+  justEvaluated = false;
+  expression.textContent = `${format(storedValue)} ${symbols[operator]}`;
+}
+
+function equals() {
+  if (displayValue === 'Error') return;
+  const operator = pendingOperator || lastOperator;
+  const right = pendingOperator
+    ? (waitingForOperand ? storedValue : Number(displayValue))
+    : lastOperand;
+  if (!operator || right === null) return;
+  const left = pendingOperator ? storedValue : Number(displayValue);
+  const value = calculate(left, right, operator);
+  if (!Number.isFinite(value)) return showError();
+  expression.textContent = `${format(left)} ${symbols[operator]} ${format(right)} =`;
+  displayValue = format(value);
+  lastOperator = operator;
+  lastOperand = right;
+  storedValue = null;
+  pendingOperator = null;
+  waitingForOperand = true;
+  justEvaluated = true;
+  render();
+}
+
+function activate(key) {
+  if (/^\d$/.test(key)) return inputDigit(key);
+  if (key === 'decimal') return inputDecimal();
+  if (key in operators) return chooseOperator(key);
+  if (key === 'equals') return equals();
+  if (key === 'clear') {
+    displayValue = '0';
+    storedValue = null;
+    pendingOperator = null;
+    waitingForOperand = false;
+    lastOperand = null;
+    lastOperator = null;
+    justEvaluated = false;
+    expression.textContent = '\u00a0';
+    return render();
+  }
+  if (displayValue === 'Error') return;
+  if (key === 'sign') {
+    if (Number(displayValue) !== 0) displayValue = displayValue.startsWith('-') ? displayValue.slice(1) : `-${displayValue}`;
+  } else if (key === 'percent') {
+    displayValue = format(Number(displayValue) / 100);
+  } else if (key === 'backspace' && !waitingForOperand && !justEvaluated) {
+    displayValue = displayValue.length > 1 ? displayValue.slice(0, -1) : '0';
+    if (displayValue === '-') displayValue = '0';
+  }
+  render();
+}
+
+keypad.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-key]');
+  if (button) activate(button.dataset.key);
 });
-refresh();
+
+document.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key;
+  if (/^\d$/.test(key)) activate(key);
+  else if (key === '.') activate('decimal');
+  else if (key === '+') activate('add');
+  else if (key === '-') activate('subtract');
+  else if (key === '*') activate('multiply');
+  else if (key === '/') { event.preventDefault(); activate('divide'); }
+  else if (key === 'Enter' || key === '=') { event.preventDefault(); activate('equals'); }
+  else if (key === 'Escape') activate('clear');
+  else if (key === 'Backspace') activate('backspace');
+  else if (key === '%') activate('percent');
+});
+
+render();
