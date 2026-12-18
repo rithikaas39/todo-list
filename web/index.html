@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Todo List</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="intro">
+        <h1>Todo List</h1>
+        <p>Write down what you need to do, then check it off.</p>
+        <p class="demo" id="demo" hidden>Shared demo. Use sample tasks only. Anyone with access can edit this list, and it resets when the server restarts.</p>
+      </header>
+
+      <form id="add-form" class="panel">
+        <label for="title">New task</label>
+        <div class="form-row">
+          <input id="title" name="title" type="text" placeholder="e.g. Pick up groceries" maxlength="500" required aria-describedby="message" disabled>
+          <button class="primary" type="submit" disabled>Add task</button>
+        </div>
+      </form>
+
+      <section class="panel" aria-labelledby="tasks-heading">
+        <div class="list-header">
+          <h2 id="tasks-heading">Your tasks</h2>
+          <button id="refresh" type="button" class="secondary" disabled>Refresh</button>
+        </div>
+        <p id="message" class="message" role="status">Loading tasks…</p>
+        <p id="empty" class="empty" hidden>No tasks yet. Add one above to get started.</p>
+        <ul id="tasks" class="tasks"></ul>
+      </section>
+    </main>
+  </body>
+</html>

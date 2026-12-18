@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "start": "python3 todo_web.py --demo --port \"$PORT\"",
+  "port": 4173,
+  "install": [],
+  "services": []
+}
